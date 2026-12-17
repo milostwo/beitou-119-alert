@@ -35,9 +35,9 @@ jobs:
           CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          TARGET_LAT: '25.1325'
-          TARGET_LON: '121.5020'
-          TARGET_NAME: '北投區測試點'
+          TARGET_LAT: '25.11806'
+          TARGET_LON: '121.50442'
+          TARGET_NAME: '大吉大利的家'
           RAIN_THRESHOLD_MM: '1.0'
         run: python rain_alert.py
 
