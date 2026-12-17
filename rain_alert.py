@@ -1,26 +1,27 @@
 import os
 import requests
 
-TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
-CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
+API_KEY = os.environ["CWA_API_KEY"]
 
-message = (
-    "☔ 降雨提醒系統測試成功！\n\n"
-    "📍 目前測試地點：臺北市北投區\n"
-    "✅ GitHub Actions 已成功連接 Telegram\n\n"
-    "下一步將加入即時降雨監測。"
+url = (
+    "https://opendata.cwa.gov.tw/api/v1/rest/datastore/"
+    "F-D0047-061"
 )
 
-url = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
-
-response = requests.post(
+response = requests.get(
     url,
-    data={
-        "chat_id": CHAT_ID,
-        "text": message
-    },
+    headers={"Authorization": API_KEY},
+    params={"format": "JSON"},
     timeout=30
 )
 
 response.raise_for_status()
-print("Telegram 通知發送成功")
+
+data = response.json()
+
+if data.get("success") != "true":
+    raise RuntimeError(f"氣象 API 回傳異常：{data}")
+
+print("中央氣象署 API 連線成功！")
+print("資料集：臺北市未來3天天氣預報")
+print("回傳資料欄位：", list(data.keys()))
