@@ -1,15 +1,26 @@
-name: Rain Alert Test
+name: Rain Alert
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '*/10 * * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rain-alert
+  cancel-in-progress: false
 
 jobs:
-  rain-test:
+  rain-alert:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: true
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -19,9 +30,25 @@ jobs:
       - name: Install dependencies
         run: pip install requests pyproj
 
-      - name: Test CWA weather API
+      - name: Check rainfall and send alert
         env:
           CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TARGET_LAT: '25.1325'
+          TARGET_LON: '121.5020'
+          TARGET_NAME: '北投區測試點'
+          RAIN_THRESHOLD_MM: '1.0'
         run: python rain_alert.py
+
+      - name: Save alert state
+        run: |
+          if [ -f rain_state.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add rain_state.json
+            if ! git diff --cached --quiet; then
+              git commit -m "Update rain alert state"
+              git push
+            fi
+          fi
