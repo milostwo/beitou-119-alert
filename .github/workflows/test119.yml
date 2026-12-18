@@ -1,24 +1,66 @@
-name: Test Taipei 119
+#!/usr/bin/env python3
+"""北投區 119 火災 Telegram 預警。
+資料來源：https://dawn.tw/119/（POST 回傳 JSON 陣列）
+環境變數：TELEGRAM_BOT_TOKEN、TELEGRAM_CHAT_ID
+狀態檔：fire_state.json（記錄已通知案件，避免重複）
+"""
+import json, os, urllib.parse, urllib.request
+from pathlib import Path
 
-on:
-  workflow_dispatch:
+URL = "https://dawn.tw/119/"
+STATE_FILE = Path(__file__).with_name("fire_state.json")
+DISTRICT = os.getenv("DISTRICT", "北投區")
+KEYWORD = os.getenv("KEYWORD", "火災")
 
-jobs:
-  test:
-    runs-on: ubuntu-latest
+def fetch_cases():
+    req = urllib.request.Request(URL, data=b"", method="POST",
+        headers={"User-Agent": "Mozilla/5.0", "X-Requested-With": "XMLHttpRequest"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+def send_telegram(text):
+    token = os.environ["TELEGRAM_BOT_TOKEN"]
+    chat = os.environ["TELEGRAM_CHAT_ID"]
+    body = urllib.parse.urlencode({"chat_id": chat, "text": text}).encode()
+    req = urllib.request.Request(f"https://api.telegram.org/bot{token}/sendMessage", data=body)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
+def main():
+    cases = fetch_cases()
+    state = {}
+    if STATE_FILE.exists():
+        state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    seen = state.get("seen", {})  # key -> 上次執行狀況
+    for c in cases:
+        place = c.get("csPlaceFuzzy", "")
+        kind = c.get("csKindName", "")
+        if DISTRICT not in place or KEYWORD not in kind:
+            continue
+        key = f"{c.get('inTime')}|{place}"
+        status = c.get("caseStatus", "")
+        if key not in seen:
+            msg = (f"🚨 北投區火災案件\n"
+                   f"🕒 受理時間：{c.get('inTime')}\n"
+                   f"🔥 案類：{kind}\n"
+                   f"📍 地點：{place}\n"
+                   f"📋 執行狀況：{status}\n"
+                   f"{URL}")
+            send_telegram(msg)
+            print("已通知新案件:", key)
+        elif seen[key] != status:
+            msg = (f"🔄 北投區火災案件更新\n"
+                   f"🕒 受理時間：{c.get('inTime')}\n"
+                   f"📍 地點：{place}\n"
+                   f"📋 執行狀況：{seen[key]} → {status}\n"
+                   f"{URL}")
+            send_telegram(msg)
+            print("已通知狀態更新:", key)
+        seen[key] = status
+    # 只保留最近 50 件
+    state["seen"] = dict(list(seen.items())[-50:])
+    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"檢查完成，共 {len(cases)} 件案件")
 
-      - name: Install dependencies
-        run: |
-          pip install requests beautifulsoup4
-
-      - name: Test 119 website
-        run: python test_119.py
+if __name__ == "__main__":
+    main()
