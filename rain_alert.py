@@ -76,9 +76,37 @@ def forecast_at(root, lat_wgs84, lon_wgs84):
     if len(values) != nx * ny:
         raise ValueError(f"Grid size mismatch: {len(values)} != {nx * ny}")
     # Longitude changes fastest; first point is lower-left.
-    amount = float(values[row * nx + col])
-    if not math.isfinite(amount) or amount == -99 or amount < 0:
-        raise ValueError("Forecast cell has no valid rainfall data")
+    # 目標格點可能是 -99（無資料），往外找最近的有效格點（最多 5 格）。
+    def cell_value(r, c):
+        try:
+            v = float(values[r * nx + c])
+        except (ValueError, IndexError):
+            return None
+        return v if math.isfinite(v) and v >= 0 else None
+
+    amount = cell_value(row, col)
+    if amount is None:
+        found = None
+        for radius in range(1, 6):
+            candidates = []
+            for dr in range(-radius, radius + 1):
+                for dc in range(-radius, radius + 1):
+                    if max(abs(dr), abs(dc)) != radius:
+                        continue
+                    r, c = row + dr, col + dc
+                    if 0 <= r < ny and 0 <= c < nx:
+                        v = cell_value(r, c)
+                        if v is not None:
+                            candidates.append(v)
+            if candidates:
+                # 同一圈取最大值，寧可早提醒也不要漏掉附近的雨
+                found = max(candidates)
+                print(f"目標格點無資料，改用距離 {radius} 格內的鄰近格點最大值 {found:.1f} mm")
+                break
+        amount = found
+    if amount is None:
+        print("警告：目標附近 5 格內都沒有有效雨量資料，本次跳過檢查。")
+        return None, issued
     return amount, issued
 
 
@@ -114,6 +142,9 @@ def main():
         raise ValueError("Invalid coordinates or threshold")
 
     amount, issued = forecast_at(fetch_forecast(), lat, lon)
+    if amount is None:
+        print("No valid rainfall data near target; skipping this run.")
+        return
     print(f"Forecast: {issued.isoformat()}, {name}, next-hour rainfall {amount:.1f} mm")
     state = load_state()
     target_key = f"{lat:.5f},{lon:.5f}:{threshold:.2f}"
