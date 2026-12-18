@@ -1,7 +1,7 @@
 name: Beitou Fire Alert
 on:
   schedule:
-    - cron: "*/10 * * * *"   # 每10分鐘檢查一次
+    - cron: "3,13,23,33,43,53 * * * *"   # 跟下雨通知錯開 3 分鐘。兩個 workflow 同一分鐘跑、又都要把狀態檔 commit 回 repo，後推的那個可能失敗，下一輪就可能重複通知同一件。
   workflow_dispatch: {}
 permissions:
   contents: write
