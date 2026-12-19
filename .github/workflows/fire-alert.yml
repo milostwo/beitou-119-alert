@@ -1,7 +1,7 @@
 name: Beitou Fire Alert
 on:
   schedule:
-    - cron: "3,13,23,33,43,53 * * * *"   # 跟下雨通知錯開 3 分鐘。兩個 workflow 同一分鐘跑、又都要把狀態檔 commit 回 repo，後推的那個可能失敗，下一輪就可能重複通知同一件。
+    - cron: "10 * * * *"
   workflow_dispatch: {}
 permissions:
   contents: write
@@ -11,20 +11,25 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Check fire cases and notify
+      - name: Check fire cases every 10 minutes for an hour
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python fire_alert.py
-      - name: Save state
         run: |
-          git config user.name "fire-alert-bot"
-          git config user.email "actions@github.com"
-          git add fire_state.json || true
-          git diff --cached --quiet || git commit -m "update fire alert state"
-          git push || true
+          for i in 1 2 3 4 5 6; do
+            echo "=== check $i $(date -u) ==="
+            python fire_alert.py || true
+            git config user.name "fire-alert-bot"
+            git config user.email "actions@github.com"
+            git add fire_state.json || true
+            git diff --cached --quiet || git commit -m "update fire alert state"
+            git pull --rebase --autostash origin HEAD || git rebase --abort || true
+            git push || true
+            if [ "$i" -lt 6 ]; then sleep 600; fi
+          done
