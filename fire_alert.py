@@ -4,7 +4,7 @@
 環境變數：TELEGRAM_BOT_TOKEN、TELEGRAM_CHAT_ID
 狀態檔：fire_state.json（記錄已通知案件，避免重複）
 """
-import json, os, urllib.parse, urllib.request
+import json, os, time, urllib.parse, urllib.request
 from pathlib import Path
 
 URL = "https://dawn.tw/119/"
@@ -13,10 +13,24 @@ DISTRICT = os.getenv("DISTRICT", "北投區")
 KEYWORD = os.getenv("KEYWORD", "火災")
 
 def fetch_cases():
-    req = urllib.request.Request(URL, data=b"", method="POST",
-        headers={"User-Agent": "Mozilla/5.0", "X-Requested-With": "XMLHttpRequest"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)
+    last_err = None
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(URL, data=b"", method="POST",
+                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
+                         "X-Requested-With": "XMLHttpRequest",
+                         "Referer": URL,
+                         "Accept": "application/json, text/javascript, */*; q=0.01"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                raw = r.read().decode("utf-8", "replace").strip()
+            if not raw:
+                raise ValueError("empty response")
+            return json.loads(raw)
+        except Exception as e:
+            last_err = e
+            print(f"fetch attempt {attempt+1} failed: {e}")
+            time.sleep(5)
+    raise last_err
 
 def send_telegram(text):
     token = os.environ["TELEGRAM_BOT_TOKEN"]
