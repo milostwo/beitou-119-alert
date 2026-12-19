@@ -1,7 +1,7 @@
 name: Beitou Fire Alert
 on:
   schedule:
-    - cron: "10 * * * *"
+    - cron: "10,30,50 * * * *"
   workflow_dispatch: {}
 permissions:
   contents: write
