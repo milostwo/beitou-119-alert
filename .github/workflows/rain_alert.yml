@@ -2,7 +2,7 @@ name: Rain Alert
 on:
   workflow_dispatch:
   schedule:
-    - cron: '7 * * * *'
+    - cron: '7,27,47 * * * *'
 permissions:
   contents: write
 concurrency:
