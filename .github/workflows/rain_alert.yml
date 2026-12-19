@@ -28,7 +28,7 @@ jobs:
           TARGET_LAT: '25.11806'
           TARGET_LON: '121.50442'
           TARGET_NAME: '大吉大利的家'
-          RAIN_THRESHOLD_MM: '1.0'
+          RAIN_THRESHOLD_MM: '0.3'
         run: |
           for i in 1 2 3 4 5 6; do
             echo "=== check $i $(date -u) ==="
