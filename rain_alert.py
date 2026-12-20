@@ -153,13 +153,21 @@ def main():
         state = {"target": target_key, "alerted": False}
     if amount < threshold:
         state["alerted"] = False
+        state["last_alert_at"] = None
         state["last_forecast"] = issued.isoformat()
         save_state(state)
         print("Below threshold; alert re-armed.")
         return
     if state.get("alerted"):
-        print("Same rain episode; skipping duplicate alert.")
-        return
+        last= state.get("last_alert_at")
+        try:
+            last_dt= datetime.fromisoformat(last) if last else None
+        except ValueError:
+               last_dt= None
+              if  last_dt  is  not  None  and  datetime.now(TZ)  -  last_dt  <  timedelta(hours=3):
+                 print("Same rain episode; last alert within 3 hours, skipping.")
+                  return
+                print("Rain continuing; 3 hours since last alert, reminding again.")
 
     message = (
         f"☔ 未來一小時降雨提醒\n"
@@ -171,7 +179,7 @@ def main():
         "註：此為未來一小時總雨量預測，非精確降雨開始時間。"
     )
     send_telegram(message)
-    state.update(alerted=True, last_forecast=issued.isoformat())
+    state.update(alerted=True, last_forecast=issued.isoformat(), last_alert_at=datetime.now(TZ).isoformat())
     save_state(state)
     print("Telegram rain alert sent.")
 
