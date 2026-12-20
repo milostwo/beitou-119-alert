@@ -1,6 +1,6 @@
 {
   "target": "25.11806,121.50442:0.30",
-  "alerted": true,
-  "last_alert_at": "2026-12-21T03:58:02.515909+08:00",
-  "last_forecast": "2026-12-21T03:40:00+08:00"
+  "alerted": false,
+  "last_alert_at": null,
+  "last_forecast": "2026-12-21T03:50:00+08:00"
 }
