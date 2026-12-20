@@ -163,11 +163,11 @@ def main():
         try:
             last_dt= datetime.fromisoformat(last) if last else None
         except ValueError:
-               last_dt= None
-              if  last_dt  is  not  None  and  datetime.now(TZ)  -  last_dt  <  timedelta(hours=3):
-                 print("Same rain episode; last alert within 3 hours, skipping.")
-                  return
-                print("Rain continuing; 3 hours since last alert, reminding again.")
+            last_dt = None
+        if last_dt is not None and datetime.now(TZ) - last_dt < timedelta(hours=3):
+            print("Same rain episode; last alert within 3 hours, skipping.")
+            return
+        print("Rain continuing; 3 hours since last alert, reminding again.")
 
     message = (
         f"☔ 未來一小時降雨提醒\n"
