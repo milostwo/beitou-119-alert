@@ -47,7 +47,7 @@ def find_periods(data):
             name = node.get("LocationName") or node.get("locationName")
             here = in_target or (name == LOCATION)
             ename = node.get("ElementName") or node.get("elementName")
-            if here and ename in ("最低溫度", "MinT", "最低溫"):
+            if here and ename and ("最低" in ename or ename == "MinT"):
                 for t in node.get("Time") or node.get("time") or []:
                     start = parse_time(t.get("StartTime") or t.get("startTime"))
                     end = parse_time(t.get("EndTime") or t.get("endTime"))
@@ -86,6 +86,36 @@ def main():
     now = datetime.now(TZ)
     upcoming = [(s, e, v) for s, e, v in periods if (e or s) >= now and s <= now + timedelta(hours=36)]
     print(f"now={now.isoformat()} periods={len(periods)} upcoming={[(s.isoformat(), v) for s, e, v in upcoming]}")
+    if not upcoming:
+        # debug structure
+        def keys(node, depth=0):
+            if depth>4: return
+            if isinstance(node, dict):
+                print("  "*depth, list(node.keys())[:12])
+                for v in list(node.values())[:3]: keys(v, depth+1)
+            elif isinstance(node, list) and node:
+                print("  "*depth, f"list[{len(node)}]")
+                keys(node[0], depth+1)
+        keys(data)
+        # fallback: 36h county forecast for Taipei
+        try:
+            r = requests.get("https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-C0032-001",
+                             params={"Authorization": key, "locationName": "臺北市"}, timeout=30)
+            r.raise_for_status()
+            d2 = r.json()
+            for loc in d2.get("records", {}).get("location", []):
+                for el in loc.get("weatherElement", []):
+                    if el.get("elementName") == "MinT":
+                        for t in el.get("time", []):
+                            s = parse_time(t.get("startTime")); e = parse_time(t.get("endTime"))
+                            try: v = float(t["parameter"]["parameterName"])
+                            except Exception: continue
+                            if s and (e or s) >= now and s <= now + timedelta(hours=36):
+                                upcoming.append((s, e, v))
+            upcoming.sort()
+            print(f"fallback upcoming={[(s.isoformat(), v) for s,e,v in upcoming]}")
+        except Exception as ex:
+            print(f"fallback failed: {ex}")
     if not upcoming:
         print("no upcoming MinT periods found; check API structure")
         sys.exit(1)
