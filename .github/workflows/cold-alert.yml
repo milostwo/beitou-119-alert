@@ -1,0 +1,42 @@
+name: Cold Alert
+on:
+  workflow_dispatch:
+  schedule:
+    # 20:07 and 06:07 Asia/Taipei (UTC+8)
+    - cron: '7 12 * * *'
+    - cron: '7 22 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: cold-alert
+  cancel-in-progress: false
+jobs:
+  cold-alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install requests
+      - name: Check Beitou forecast low temperature
+        env:
+          CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TARGET_LOCATION: '北投區'
+          COLD_THRESHOLD_C: '11'
+        run: python cold_alert.py
+      - name: Commit state
+        run: |
+          if [ -f cold_state.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add cold_state.json
+            git diff --cached --quiet || git commit -m "Update cold alert state"
+            git pull --rebase --autostash origin HEAD || git rebase --abort || true
+            git push || true
+          fi
